@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>TV Nova Juarez - Ao Vivo</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            background: #000;
+            overflow: hidden;
+            color: #fff;
+        }
+
+        .app {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            background: #000;
+        }
+
+        /* Player area - ABSOLUTAMENTE LIMPA, SEM NENHUMA INFORMAÇÃO NA FRENTE */
+        .player-area {
+            position: absolute;
+            inset: 0;
+            background: #000;
+            z-index: 1;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            border: none;
+            object-fit: cover;
+            background: #000;
+        }
+
+        /* Topbar - apenas logo e sino, longe do centro do vídeo */
+        .topbar {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 99;
+            pointer-events: none;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.65);
+            padding: 8px 18px;
+            border-radius: 40px;
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            pointer-events: auto;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .logo h1 {
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 1.2px;
+            background: linear-gradient(135deg, #fff, #ffdd99);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .bell {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(145deg, #e60000, #ff7b00);
+            animation: pulseGlow 1.8s infinite;
+            cursor: pointer;
+            box-shadow: 0 0 18px rgba(255, 60, 0, 0.7);
+            transition: transform 0.2s;
+            pointer-events: auto;
+        }
+
+        .bell:hover {
+            transform: scale(1.05);
+        }
+
+        @keyframes pulseGlow {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 80, 0, 0.6);}
+            70% { transform: scale(1.05); box-shadow: 0 0 0 12px rgba(255, 80, 0, 0);}
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 80, 0, 0);}
+        }
+
+        /* Caixa de notificações - totalmente separada, não atrapalha o player */
+        .notification-box {
+            position: absolute;
+            top: 75px;
+            right: 16px;
+            width: 300px;
+            background: rgba(8, 8, 12, 0.96);
+            border-radius: 28px;
+            padding: 18px;
+            display: none;
+            z-index: 1000;
+            border: 1px solid rgba(255, 215, 0, 0.25);
+            backdrop-filter: blur(20px);
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.6);
+        }
+
+        .notification-box h2 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #ffcc44;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-left: 3px solid #ffcc44;
+            padding-left: 12px;
+        }
+
+        .notification-box p {
+            font-size: 13px;
+            line-height: 1.6;
+            color: #f0f0f0;
+            margin-bottom: 6px;
+        }
+
+        .notif-sub {
+            font-size: 11px;
+            color: #aaa;
+            margin-top: 12px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 8px;
+        }
+
+        /* Botão de toggle para mostrar/esconder a programação - AGORA FORA DO PLAYER */
+        .schedule-toggle {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 95;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            border-radius: 30px;
+            padding: 8px 16px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid rgba(255,200,0,0.4);
+            color: #ffdd88;
+            pointer-events: auto;
+            transition: 0.2s;
+        }
+
+        .schedule-toggle:hover {
+            background: rgba(0,0,0,0.9);
+            border-color: #ffcc44;
+        }
+
+        /* Programação - agora OCULTA POR PADRÃO, só aparece se clicar no botão, e NUNCA sobre o player central */
+        .programacao {
+            position: absolute;
+            bottom: 80px;
+            right: 20px;
+            width: 320px;
+            background: rgba(0, 0, 0, 0.85);
+            border-radius: 24px;
+            padding: 16px;
+            z-index: 95;
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
+            display: none;
+            transition: 0.2s;
+        }
+
+        .programacao.visible {
+            display: block;
+        }
+
+        .programacao h3 {
+            font-size: 14px;
+            margin-bottom: 14px;
+            color: #ffcc44;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.15);
+            padding-bottom: 8px;
+        }
+
+        .grade {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .card {
+            background: rgba(20, 20, 30, 0.8);
+            border-radius: 18px;
+            padding: 10px 14px;
+            transition: 0.2s;
+            border-left: 3px solid #ffaa33;
+        }
+
+        .card strong {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            color: #ffdd88;
+            margin-bottom: 4px;
+        }
+
+        .card span {
+            font-size: 11px;
+            color: #ddd;
+        }
+
+        .live-badge {
+            position: absolute;
+            top: 20px;
+            right: 22px;
+            z-index: 100;
+            background: linear-gradient(95deg, #ff2a2a, #cc0000);
+            color: white;
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 1.2px;
+            box-shadow: 0 0 12px rgba(255,0,0,0.6);
+            backdrop-filter: blur(2px);
+            pointer-events: none;
+            text-transform: uppercase;
+        }
+
+        @keyframes blink {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Responsivo: manter tudo longe do vídeo */
+        @media (max-width: 700px) {
+            .programacao {
+                width: 280px;
+                bottom: 70px;
+                right: 10px;
+                padding: 12px;
+            }
+            .notification-box {
+                width: 280px;
+                right: 10px;
+                top: 70px;
+            }
+            .logo h1 {
+                font-size: 11px;
+            }
+            .bell {
+                width: 34px;
+                height: 34px;
+            }
+            .live-badge {
+                top: 14px;
+                right: 14px;
+                font-size: 9px;
+                padding: 4px 10px;
+            }
+            .schedule-toggle {
+                bottom: 12px;
+                right: 12px;
+                padding: 6px 12px;
+                font-size: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <!-- Player area completamente limpa, sem descrições, sem textos, sem grade -->
+    <div class="player-area">
+        <video id="hlsVideo" autoplay muted playsinline controlslist="nodownload"></video>
+    </div>
+
+    <!-- Apenas logo e sino no topo -->
+    <div class="topbar">
+        <div class="logo">
+            <h1>🔴 TV NOVA JUAREZ</h1>
+        </div>
+        <div class="bell" id="bellButton" onclick="toggleNotifications()">
+            🔔
+        </div>
+    </div>
+
+    <!-- Badge "AO VIVO" discreto -->
+    <div class="live-badge">📡 AO VIVO</div>
+
+    <!-- Caixa de notificações lateral (não atrapalha o player) -->
+    <div class="notification-box" id="notifyBox">
+        <h2>📢 CENTRAL DE ALERTAS</h2>
+        <p>🔔 As notificações estão <strong id="notifStatus">ativas</strong>.</p>
+        <p>🎯 Você receberá <strong style="color:#ffaa33;">ALERTA SONORO + popup</strong> nos horários:</p>
+        <p>✅ Desenhos (07:00) <br>✅ Filmes (13:00) <br>✅ Capoeira (19:00)<br>✅ Fim de semana (Séries 24h)</p>
+        <div class="notif-sub">🔔 Sino pisca + som "pinti" profissional</div>
+    </div>
+
+    <!-- Botão flutuante para mostrar/esconder a grade de programação (FORA do centro do vídeo) -->
+    <div class="schedule-toggle" id="scheduleToggleBtn">
+        📺 PROGRAMação
+    </div>
+
+    <!-- Grade de programação - escondida inicialmente, não atrapalha em nada -->
+    <div class="programacao" id="programacaoPanel">
+        <h3>📺 GRADE OFICIAL | TVNOVAJUAREZ</h3>
+        <div class="grade">
+            <div class="card">
+                <strong>🕖 07:00</strong>
+                <span>📺 Desenhos Animados</span>
+            </div>
+            <div class="card">
+                <strong>🎬 13:00</strong>
+                <span>🍿 Filmes Ação & Comédia</span>
+            </div>
+            <div class="card">
+                <strong>🥋 19:00 (Segunda)</strong>
+                <span>🎯 Gil Capoeira</span>
+            </div>
+            <div class="card">
+                <strong>🌊 19:00 (Terça)</strong>
+                <span>⛵ Velejando na Maré</span>
+            </div>
+            <div class="card">
+                <strong>🔥 Seg a Sex (19h)</strong>
+                <span>🥋 Capoeira Especial</span>
+            </div>
+            <div class="card">
+                <strong>🎞️ Sáb/Domingo</strong>
+                <span>🍿 Séries 24h Direto</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<script>
+    // ===================== PLAYER LIMPO - SEM DESCRIÇÃO NA FRENTE =====================
+    const streamUrl = "https://stmv2.webtvninjas.com.br/tvnovajuarez/tvnovajuarez/playlist.m3u8";
+    const video = document.getElementById('hlsVideo');
+
+    if (Hls.isSupported()) {
+        const hls = new Hls({
+            enableWorker: true,
+            maxLoadingDelay: 4,
+            defaultAudioCodec: 'mp4a.40.2',
+            autoStartLoad: true,
+        });
+        hls.loadSource(streamUrl);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, function () {
+            video.play().catch(e => console.log("Autoplay bloqueado, mas vídeo pronto"));
+        });
+        window.hls = hls;
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = streamUrl;
+        video.addEventListener('loadedmetadata', () => {
+            video.play().catch(e => console.log("autoplay", e));
+        });
+    } else {
+        video.src = streamUrl;
+        video.play().catch(e => console.warn(e));
+    }
+
+    // Ativar áudio após qualquer interação do usuário (melhor experiência)
+    document.body.addEventListener('click', function enableAudioOnce() {
+        if (video.muted) {
+            video.muted = false;
+            video.volume = 0.85;
+        }
+        video.play().catch(e => console.log("play após clique", e));
+    }, { once: true });
+
+    // ===================== SISTEMA DE NOTIFICAÇÕES COM SOM "PINTI" =====================
+    let audioCtx = null;
+
+    function playNotificationSound() {
+        try {
+            // Web Audio Beep elegante e profissional (som "pinti")
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            const ctx = audioCtx;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.frequency.value = 1050;
+            gain.gain.value = 0.28;
+            osc.type = 'sine';
+            osc.start();
+            gain.gain.exponentialRampToValueAtTime(0.00001, now + 0.5);
+            osc.stop(now + 0.45);
+            if (ctx.state === 'suspended') {
+                ctx.resume();
+            }
+        } catch (err) {
+            // fallback simples com Audio
+            const audioFallback = new Audio();
+            audioFallback.volume = 0.3;
+            // tentativa de gerar som curto
+            try {
+                audioFallback.src = 'data:audio/wav;base64,U3RlYWx0aCBzb3VuZA==';
+                audioFallback.play().catch(e=>{});
+            } catch(e) {}
+        }
+    }
+
+    let lastNotified = {};
+
+    function enviarNotificacao(titulo, mensagem, tipoEvento) {
+        const chave = tipoEvento + new Date().toLocaleTimeString('pt-BR').slice(0,5);
+        if (lastNotified[chave]) return;
+        lastNotified[chave] = true;
+        setTimeout(() => { delete lastNotified[chave]; }, 70000);
+        
+        // Som de alerta "pinti"
+        playNotificationSound();
+        
+        // Notificação do sistema
+        if (Notification.permission === 'granted') {
+            new Notification(`🔔 ${titulo}`, {
+                body: mensagem,
+                icon: 'https://cdn-icons-png.flaticon.com/512/3659/3659899.png',
+                silent: false,
+                vibrate: [200, 100, 200]
+            });
+        } else if (Notification.permission !== 'denied') {
+            Notification.requestPermission().then(perm => {
+                if (perm === 'granted') {
+                    new Notification(`📺 ${titulo}`, { body: mensagem, icon: 'https://cdn-icons-png.flaticon.com/512/3659/3659899.png' });
+                }
+            });
+        }
+        
+        // Efeito visual no sino
+        const bell = document.getElementById('bellButton');
+        if (bell) {
+            bell.style.transform = 'scale(1.3)';
+            bell.style.transition = '0.1s';
+            setTimeout(() => { bell.style.transform = 'scale(1)'; }, 350);
+        }
+        
+        // Atualizar caixa de notificação se estiver aberta
+        const notifyBox = document.getElementById('notifyBox');
+        if (notifyBox.style.display === 'block') {
+            const existingAlert = notifyBox.querySelector('.dynamic-alert-live');
+            if (existingAlert) existingAlert.remove();
+            const alertDiv = document.createElement('div');
+            alertDiv.classList.add('dynamic-alert-live');
+            alertDiv.style.background = 'rgba(255,200,0,0.2)';
+            alertDiv.style.borderRadius = '12px';
+            alertDiv.style.padding = '6px';
+            alertDiv.style.marginTop = '8px';
+            alertDiv.style.fontSize = '11px';
+            alertDiv.innerHTML = `🔔 ${new Date().toLocaleTimeString()} - ${titulo}<br>${mensagem}`;
+            notifyBox.appendChild(alertDiv);
+            setTimeout(() => { if(alertDiv) alertDiv.remove(); }, 6000);
+        }
+    }
+    
+    // Controle de estado das programações
+    let estadoNotificacoes = {
+        desenhos: false,
+        filmes: false,
+        capoeira: false,
+        fimSemana: false
+    };
+    
+    function verificarProgramacao() {
+        const agora = new Date();
+        const hora = agora.getHours();
+        const minutos = agora.getMinutes();
+        const diaSemana = agora.getDay();
+        
+        // Desenhos 07:00
+        if (hora === 7 && minutos <= 2 && !estadoNotificacoes.desenhos) {
+            enviarNotificacao("📺 DESENHOS ANIMADOS", "🎉 TVNOVAJUAREZ: Programação infantil começou! Aventura no ar!", "desenhos_7");
+            estadoNotificacoes.desenhos = true;
+        }
+        if (hora !== 7) estadoNotificacoes.desenhos = false;
+        
+        // Filmes 13:00
+        if (hora === 13 && minutos <= 2 && !estadoNotificacoes.filmes) {
+            enviarNotificacao("🎬 SESSÃO DE FILMES", "🍿 Filmes de ação e comédia começaram agora! Aperte o play!", "filmes_13");
+            estadoNotificacoes.filmes = true;
+        }
+        if (hora !== 13) estadoNotificacoes.filmes = false;
+        
+        // Capoeira / Programação especial 19:00
+        if (hora === 19 && minutos <= 2 && !estadoNotificacoes.capoeira) {
+            let mensagemCap = "";
+            let tituloCap = "🥋 CAPOEIRA AO VIVO";
+            if (diaSemana === 1) {
+                mensagemCap = "Mestre Gil Capoeira no ar! Rítmo e tradição! 🔴";
+            } else if (diaSemana === 2) {
+                mensagemCap = "🌊 Velejando na Maré - Capoeira e cultura começaram!";
+            } else if (diaSemana >= 3 && diaSemana <= 5) {
+                mensagemCap = "🔥 Capoeira Especial - Movimentos e musicalidade!";
+            } else if (diaSemana === 0 || diaSemana === 6) {
+                tituloCap = "🎞️ MARATONA SÉRIES";
+                mensagemCap = "Séries 24h em destaque! Fim de semana total!";
+            } else {
+                mensagemCap = "Capoeira Especial está no ar! Sintonize agora!";
+            }
+            enviarNotificacao(tituloCap, mensagemCap, "capoeira_19");
+            estadoNotificacoes.capoeira = true;
+        }
+        if (hora !== 19) estadoNotificacoes.capoeira = false;
+        
+        // Fim de semana: Séries 24 horas (notificação matinal ou de destaque)
+        if ((diaSemana === 0 || diaSemana === 6) && !estadoNotificacoes.fimSemana) {
+            if (hora === 7 || hora === 10 || hora === 12) {
+                enviarNotificacao("🎞️ SÉRIES 24H", "Fim de semana na TVNOVAJUAREZ! Séries completas direto, sem pausa!", "series_we");
+                estadoNotificacoes.fimSemana = true;
+            }
+        }
+        if (diaSemana !== 0 && diaSemana !== 6) estadoNotificacoes.fimSemana = false;
+    }
+    
+    // Toggle da caixa de notificações
+    window.toggleNotifications = function() {
+        const box = document.getElementById('notifyBox');
+        if (box.style.display === 'block') {
+            box.style.display = 'none';
+        } else {
+            box.style.display = 'block';
+            const statusSpan = document.getElementById('notifStatus');
+            if (Notification.permission === 'granted') {
+                statusSpan.innerText = 'ativas ✅';
+                statusSpan.style.color = '#aaffaa';
+            } else if (Notification.permission === 'denied') {
+                statusSpan.innerText = 'bloqueadas ⛔';
+            } else {
+                statusSpan.innerText = 'pendentes ⏳';
+            }
+        }
+    };
+    
+    // Toggle da programação (SEM atrapalhar o player)
+    const toggleBtn = document.getElementById('scheduleToggleBtn');
+    const progPanel = document.getElementById('programacaoPanel');
+    toggleBtn.addEventListener('click', () => {
+        progPanel.classList.toggle('visible');
+        if (progPanel.classList.contains('visible')) {
+            toggleBtn.innerHTML = '❌ FECHAR GRADE';
+        } else {
+            toggleBtn.innerHTML = '📺 PROGRAMação';
+        }
+    });
+    
+    // Pedir permissão de notificação
+    if ('Notification' in window && Notification.permission !== 'denied') {
+        Notification.requestPermission();
+    }
+    
+    // Iniciar verificações periódicas a cada 30 segundos (precisão excelente)
+    setInterval(verificarProgramacao, 30000);
+    window.addEventListener('load', () => {
+        verificarProgramacao();
+        // Pequeno delay para garantir que o vídeo comece sem descrições
+        setTimeout(() => {
+            if (video.paused) {
+                video.play().catch(e => console.log("toque para iniciar"));
+            }
+        }, 400);
+    });
+    
+    // Remover qualquer possível texto flutuante nativo do browser no player
+    video.setAttribute('controlslist', 'nodownload noplaybackrate');
+    video.style.pointerEvents = 'auto';
+    
+    // Adicional: garantir que nenhum texto fique sobreposto ao player
+    const styleClean = document.createElement('style');
+    styleClean.textContent = `
+        .player-area::before, .player-area::after {
+            display: none !important;
+            content: none !important;
+        }
+        video::-webkit-media-controls-overlay-play-button {
+            display: none;
+        }
+    `;
+    document.head.appendChild(styleClean);
+</script>
+</body>
+</html>
